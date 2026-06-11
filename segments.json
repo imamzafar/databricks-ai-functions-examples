@@ -1,0 +1,162 @@
+{
+  "brand": "DATA DEPTH",
+  "segments": [
+    {
+      "kind": "hook",
+      "title": "Databricks Lets You Call an LLM From SQL",
+      "subtitle": "ai_classify, ai_extract, ai_query... and the bill is tiny",
+      "narration": "Welcome back to Data Depth. What if I told you that you can call a large language model from inside a SQL SELECT statement? No Python, no API keys, no infrastructure. Just a function, sitting right next to SUM and COUNT. That's exactly what Databricks AI Functions are. In this video, I'll show you the whole family, ai classify, ai extract, ai query and friends, with real examples. We'll talk about the thing most people get wrong, which is how these are priced, because they do not bill like your regular cluster. And I'll show you how teams are actually using these in production right now, because this is not a demo feature. Let's get into it."
+    },
+    {
+      "kind": "diagram",
+      "title": "What Is an AI Function?",
+      "boxes": ["YOUR TABLE", "SQL FUNCTION", "FOUNDATION MODEL", "NEW COLUMN"],
+      "caption_lines": ["A SQL function that sends your data to an LLM", "The model is hosted and managed by Databricks", "The answer comes back as just another column"],
+      "narration": "Here's the mental model. An AI function is just a SQL function. You point it at a column of text, Databricks sends that text to a foundation model it hosts and manages for you, and the model's answer comes back as a new column in your result set. That's it. The revolutionary part is what's missing. There's no model deployment, no endpoint to spin up, no API key management, no retry logic, no rate limit handling. An analyst who knows SQL, and only SQL, can now run a language model over ten million rows. That's a genuinely new capability for data teams."
+    },
+    {
+      "kind": "bullets",
+      "title": "The Function Family (2026)",
+      "bullets": [
+        "Documents: ai_parse_document, ai_extract, ai_classify",
+        "Transform: ai_summarize, ai_translate, ai_fix_grammar, ai_mask",
+        "Analysis: ai_analyze_sentiment, ai_similarity",
+        "General purpose: ai_gen and ai_query — bring your own prompt",
+        "Plus: ai_forecast for time series, vector_search for RAG"
+      ],
+      "narration": "Let's look at the whole family, because it's grown a lot. For documents, there's ai parse document for pulling text and tables out of PDFs, ai extract for pulling structured fields out of text, and ai classify for putting labels on things. For transformations, ai summarize, ai translate, ai fix grammar, and ai mask, which redacts sensitive entities. For analysis, ai analyze sentiment and ai similarity. And then the two general purpose ones, ai gen and ai query, where you bring your own prompt and even pick your own model. There's also ai forecast for extrapolating time series, and vector search for retrieval. Now let's see the important ones in action."
+    },
+    {
+      "kind": "code",
+      "title": "ai_classify — Labels at Scale",
+      "filename": "Databricks SQL",
+      "code": "SELECT\n  ticket_id,\n  description,\n  ai_classify(\n    description,\n    ARRAY('billing', 'login_issue',\n          'bug_report', 'feature_request',\n          'urgent_outage')\n  ) AS category\nFROM support_tickets;",
+      "narration": "Here's ai classify, and honestly, this is the one you'll use most. You give it a text column and an array of labels, and it returns the best matching label for every single row. Look at how little code this is. One function call, and every support ticket in the table gets categorized. The model reads the full text of each ticket, so it catches nuance that keyword rules miss. A ticket that says, I was charged twice and now I can't log in, gets classified by what it's actually about, not by whichever keyword happened to appear first."
+    },
+    {
+      "kind": "code",
+      "title": "ai_analyze_sentiment + ai_summarize",
+      "filename": "Databricks SQL",
+      "code": "SELECT\n  review_id,\n  ai_analyze_sentiment(review_text)\n    AS sentiment,   -- positive/negative/\n                    -- neutral/mixed\n  ai_summarize(review_text, 20)\n    AS short_summary\nFROM product_reviews\nWHERE review_date >= current_date() - 7;",
+      "narration": "Sentiment and summarization work the same way. Ai analyze sentiment returns positive, negative, neutral, or mixed for each row. Ai summarize takes the text and an optional word limit, and gives you a tight summary. Put them together and this one query turns a week of raw product reviews into something a product manager can actually scan in five minutes. Before AI functions, this exact pipeline was a Python notebook, a model endpoint, batching logic, and error handling. Now it's a SELECT statement."
+    },
+    {
+      "kind": "code",
+      "title": "ai_extract — Unstructured to Structured",
+      "filename": "Databricks SQL",
+      "code": "SELECT\n  email_id,\n  ai_extract(\n    email_body,\n    ARRAY('customer_name', 'order_number',\n          'requested_action', 'deadline')\n  ) AS fields\nFROM inbound_emails;\n\n-- returns a STRUCT:\n-- {customer_name: 'Aisha Khan',\n--  order_number: 'ORD-1042', ...}",
+      "narration": "Ai extract might be the most underrated function in the family. You give it unstructured text and a list of field names, and it returns a struct with those fields populated. Customer name, order number, requested action, deadline, pulled out of a rambling email body. This is the classic unstructured to structured problem that data engineers have fought for decades with regex and pain. And pay attention to this one, because turning messy text into clean columns is the single most common production use case I'm seeing for these functions."
+    },
+    {
+      "kind": "code",
+      "title": "ai_mask — PII Redaction in One Line",
+      "filename": "Databricks SQL",
+      "code": "SELECT\n  ai_mask(\n    chat_transcript,\n    ARRAY('person', 'email', 'phone')\n  ) AS safe_transcript\nFROM support_chats;\n\n-- 'Hi, this is Maria, call me on\n--  555-0142' becomes\n-- 'Hi, this is [MASKED], call me on\n--  [MASKED]'",
+      "narration": "And here's one for everyone who's ever had to build a PII scrubbing pipeline. Ai mask takes text and a list of entity types, person, email, phone, and returns the same text with those entities masked. One line of SQL, and your chat transcripts are safe to share with the analytics team. Combine it with ai parse document, which rips text and tables out of PDFs, and ai fix grammar and ai translate, and you've got an entire document processing toolkit living inside your warehouse."
+    },
+    {
+      "kind": "code",
+      "title": "ai_query — Bring Your Own Prompt & Model",
+      "filename": "Databricks SQL",
+      "code": "SELECT\n  ai_query(\n    'databricks-meta-llama-3-3-70b-instruct',\n    CONCAT(\n      'You are a risk analyst. In one ',\n      'sentence, flag any compliance risk ',\n      'in this contract clause: ',\n      clause_text)\n  ) AS risk_assessment\nFROM contract_clauses;",
+      "narration": "When the task specific functions don't fit, there's ai query, the general purpose escape hatch. You pick the model endpoint by name, write your own prompt, and concatenate your data into it. This is how you do custom tasks, like having a model flag compliance risks in contract clauses. Ai query also supports structured output schemas and even querying your own custom deployed models, so it scales from quick experiments all the way to serious batch inference pipelines. Task specific functions for the common stuff, ai query for everything else."
+    },
+    {
+      "kind": "diagram",
+      "title": "Now... How Is This Priced?",
+      "boxes": ["SQL WAREHOUSE", "+", "MODEL ENDPOINT"],
+      "caption_lines": ["Meter 1: your warehouse DBUs — compute time, as always", "Meter 2: the LLM — billed PER TOKEN, not per hour", "Two separate meters. This is the part people miss."],
+      "narration": "Now the part of this video you actually need to hear, because this is what almost everyone gets wrong. AI functions are not priced like your regular cluster. When you run one of these queries, there are two separate meters running. Meter one is your SQL warehouse or cluster, billing DBUs for compute time, exactly like always. Meter two is the foundation model endpoint. Your text leaves the warehouse, goes to the LLM, and that's billed per token, based on how much text goes in and comes out. Not per hour. Not per query. Per token. Your warehouse does not get bigger or more expensive because you used AI functions. The AI cost shows up as its own line item."
+    },
+    {
+      "kind": "bullets",
+      "title": "Pay-Per-Token: The Actual Numbers",
+      "bullets": [
+        "Billed in DBUs per MILLION tokens (serverless DBU ≈ $0.07)",
+        "Small models (Llama 3.1 8B class): ~2.1 DBU in / ~6.4 DBU out per 1M tokens",
+        "Big models (Llama 70B class): ~7.1 DBU in / ~21.4 DBU out per 1M tokens",
+        "Costs land in system billing tables — query them like any other table"
+      ],
+      "narration": "Let's put real numbers on it. Pay per token pricing is quoted in DBUs per million tokens, and a serverless DBU is roughly seven cents. A small model, like the Llama eight B class, costs around two DBUs per million input tokens. That's about fifteen cents per million tokens. A big seventy B class model costs around seven DBUs per million input tokens, roughly fifty cents. And here's the beautiful part for cost governance. Every dollar of AI function spend lands in the Databricks system billing tables, tagged by job, warehouse, and pipeline. You can literally write a SQL query to see what your SQL queries spent on AI."
+    },
+    {
+      "kind": "bullets",
+      "title": "Worked Example: 100,000 Support Tickets",
+      "bullets": [
+        "Average ticket ≈ 200 tokens → 20 million input tokens total",
+        "ai_classify output is one tiny label per row — output cost ≈ nothing",
+        "Small model: 20M tokens ≈ 43 DBU ≈ THREE DOLLARS",
+        "The dashboards built on top of it cost more than the AI did"
+      ],
+      "narration": "Let's make it concrete. Say you classify one hundred thousand support tickets, and the average ticket is two hundred tokens. That's twenty million input tokens. The output is just a one word label per ticket, so output cost is basically nothing. On a small model, twenty million tokens is around forty three DBUs, which is roughly three dollars. Three dollars, to have a language model read and categorize one hundred thousand tickets. Your SQL warehouse running for the same hour probably cost more than that. So yes, the AI charges are real, and they're separate, but for classification and extraction workloads, they are genuinely minimal. The expensive mistake isn't using AI functions. It's not knowing which meter is running."
+    },
+    {
+      "kind": "bullets",
+      "title": "Why It's This Cheap",
+      "bullets": [
+        "Provisionless — no endpoint running 24/7 waiting for you",
+        "Databricks batches, parallelizes, and retries automatically",
+        "You pick the model size: don't use a 70B model for yes/no labels",
+        "Heavy production loads can switch to provisioned throughput"
+      ],
+      "narration": "Why is it this cheap? Three reasons. First, it's provisionless. You're not paying for a GPU endpoint sitting idle twenty four seven. You pay only for tokens you actually process. Second, Databricks handles the batching, parallelization, and retries behind the scenes, and their docs are explicit about this. Submit your whole dataset in one query and let the platform optimize it. Don't chop it into little loops. And third, you control the model size. Use a small cheap model for simple labels, and save the big seventy B models for tasks that genuinely need reasoning. If you take one cost tip from this video, that's the one."
+    },
+    {
+      "kind": "bullets",
+      "title": "This Is Running in Production. Today.",
+      "bullets": [
+        "Support ticket triage: ai_classify + ai_extract + ai_gen pipelines",
+        "Plugs into Lakeflow pipelines, Workflows, and Structured Streaming",
+        "ai_parse_document powering invoice and contract processing",
+        "These functions appear in 2026 data engineering job interviews"
+      ],
+      "narration": "And to be clear, this is not a conference demo feature. These are practically being used, right now. The pattern I keep seeing is support ticket triage. Companies run ai classify for category and urgency, ai extract for entities like affected systems, and ai gen to draft a recommended response, all in one scheduled pipeline, feeding a dashboard the support team works from every morning. Databricks built these to slot directly into Lakeflow declarative pipelines, Workflows, and Structured Streaming, which tells you they expect production use, not experiments. Document processing is the other big one, invoices, contracts, claims, parsed and extracted at scale. And these functions have started showing up in data engineering interviews, which is exactly why you should be able to talk about them."
+    },
+    {
+      "kind": "code",
+      "title": "A Real Production Pattern: Ticket Triage",
+      "filename": "scheduled pipeline (runs every 15 min)",
+      "code": "CREATE OR REPLACE TABLE triaged_tickets AS\nSELECT\n  ticket_id,\n  ai_classify(body, ARRAY(\n    'urgent','high','medium','low'\n  ))                          AS priority,\n  ai_extract(body, ARRAY(\n    'affected_system','customer_tier'\n  ))                          AS entities,\n  ai_summarize(body, 30)      AS tldr\nFROM raw_tickets\nWHERE processed_at IS NULL;",
+      "narration": "Here's what that production pattern actually looks like. One scheduled query. Every fifteen minutes, it picks up new unprocessed tickets, classifies the priority, extracts the affected system and customer tier, and writes a thirty word summary. Three AI functions, one table, and the support team's queue is now sorted by what actually matters. Notice the WHERE clause, only new tickets get processed, so you're not paying to reclassify the same rows. Same idempotency principle as any good pipeline, and here it directly saves you money."
+    },
+    {
+      "kind": "bullets",
+      "title": "The Gotchas Nobody Mentions",
+      "bullets": [
+        "Don't loop in small batches — one big query lets Databricks optimize",
+        "Filter first: WHERE before the AI function = tokens you don't pay for",
+        "LLM output isn't deterministic — validate labels downstream",
+        "Some functions are still in preview — check your region and workspace"
+      ],
+      "narration": "Before you run off and use these, four gotchas from real usage. One, don't loop over small batches. Submit the full dataset in a single query, Databricks parallelizes it better than your loop will. Two, filter before you enrich. Every row you exclude with a WHERE clause is tokens you don't pay for. Run the cheap SQL filters first, then the AI function on what's left. Three, language model output is not deterministic. If a downstream system depends on the labels, validate them, same rule as any LLM in a pipeline. And four, several of these functions are still in public preview, so check availability in your cloud and region before you promise your boss a production pipeline."
+    },
+    {
+      "kind": "bullets",
+      "title": "The Interview Angle",
+      "bullets": [
+        "Weak answer: 'AI functions let you call LLMs from SQL'",
+        "Strong answer: 'compute bills per hour, the model bills per token —",
+        "  so I filter rows first and size the model to the task'",
+        "Knowing WHEN NOT to use them is the senior signal"
+      ],
+      "narration": "And here's the interview insight, because there's always one on this channel. If an interviewer asks about Databricks AI functions, the weak answer describes what they are. The strong answer talks about the cost model and the boundaries. Something like, the warehouse bills per hour but the model bills per token, so I filter rows before enriching, and I match the model size to the task. And then the senior signal, knowing when not to use them. If a regex or a join can solve it deterministically, you don't spend tokens on it. AI functions are for problems where the input is genuinely unstructured. Interviewers aren't probing whether you know the feature. They're probing whether you can be trusted with the bill."
+    },
+    {
+      "kind": "bullets",
+      "title": "Recap",
+      "bullets": [
+        "AI Functions = LLMs as SQL functions — no infra, no API keys",
+        "ai_classify, ai_extract, ai_summarize cover most real use cases",
+        "Two meters: warehouse per hour, model per token (tiny for most jobs)",
+        "Production-ready: pipelines, streaming, system-table cost tracking"
+      ],
+      "narration": "Quick recap. Databricks AI functions put large language models directly into SQL. Ai classify, ai extract, ai summarize and friends cover most of what teams actually need, with ai query as the custom escape hatch. They're priced on a separate meter from your compute, per token, and for classification and extraction workloads that meter reads minimal, think single digit dollars for a hundred thousand rows on a small model. And they're production ready, with batch pipelines, streaming support, and cost tracking in system tables."
+    },
+    {
+      "kind": "hook",
+      "title": "Would you trust ai_classify in production?",
+      "subtitle": "Tell me in the comments — and subscribe for the next build",
+      "narration": "So here's my question for you. Would you trust ai classify in a production pipeline today, or does the non deterministic output still scare you? Tell me in the comments, I read all of them. If this was useful, a like genuinely helps the channel, and subscribe, because next up I'm building a full end to end pipeline that uses these AI functions on streaming data. And if you're preparing for data engineering interviews, my video on the questions Google actually asks is on screen right now. Thanks for watching Data Depth. See you in the next one."
+    }
+  ]
+}
